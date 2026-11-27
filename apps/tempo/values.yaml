@@ -16,8 +16,12 @@ persistence:
   enabled: false
 
 tempo:
-  # OTLP is the only ingest protocol we need; the chart enables
-  # several legacy ones (jaeger, zipkin) by default.
+  # Only OTLP is configured here, but Helm MERGES this map with the
+  # chart defaults, so the jaeger receiver stays enabled. Chart 2.2.3
+  # cannot disable it via values: its Service template dereferences
+  # receivers.jaeger.protocols.* unguarded (jaeger: null crashes render),
+  # and hard-codes zipkin 9411 + otlp-legacy 55680/55681 ports.
+  # Accepted for the lab (ClusterIP only); revisit on chart upgrade.  
   receivers:
     otlp:
       protocols:
@@ -37,6 +41,10 @@ tempo:
         # via the service account annotation above.
 
   retention: 168h
+  # Cut blocks every 5 min (default 30m) to shrink the loss window:
+  # WAL is emptyDir and the flush queue is abandoned on shutdown (L39).
+  ingester:
+    max_block_duration: 5m
 
   resources:
     requests:
