@@ -54,7 +54,6 @@ manifests=$(ls apps/*/*.yaml | grep -v '/values.yaml$')
 kubeconform -strict -summary -kubernetes-version "$K8S_VERSION" \
   -schema-location default \
   -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
-  -ignore-missing-schemas \
   $manifests "$OUT"/rendered/*.yaml || fail=1
 
 echo "rendered output: $OUT/rendered"
