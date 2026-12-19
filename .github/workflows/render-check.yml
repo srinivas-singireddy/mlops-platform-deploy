@@ -1,0 +1,60 @@
+name: render-check
+
+# PR check for the GitOps repo: renders every ArgoCD Application the way ArgoCD
+# would (same chart, version and values) and validates the output plus the
+# plain manifests with kubeconform. No cluster and no AWS access needed.
+# Same script locally: ./scripts/render-apps.sh
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: render-check-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  HELM_VERSION: 4.1.4
+  KUBECONFORM_VERSION: 0.7.0
+
+jobs:
+  render:
+    name: render and validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Install helm (pinned, checksum verified)
+        run: |
+          cd /tmp
+          curl -fsSLO "https://get.helm.sh/helm-v${HELM_VERSION}-linux-amd64.tar.gz"
+          curl -fsSLO "https://get.helm.sh/helm-v${HELM_VERSION}-linux-amd64.tar.gz.sha256sum"
+          sha256sum -c "helm-v${HELM_VERSION}-linux-amd64.tar.gz.sha256sum"
+          tar -xzf "helm-v${HELM_VERSION}-linux-amd64.tar.gz"
+          mkdir -p "$HOME/.local/bin"
+          install linux-amd64/helm "$HOME/.local/bin/helm"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Install kubeconform (pinned, checksum verified)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p /tmp/kc && cd /tmp/kc
+          gh release download "v${KUBECONFORM_VERSION}" --repo yannh/kubeconform \
+            --pattern kubeconform-linux-amd64.tar.gz --pattern CHECKSUMS
+          sha256sum -c CHECKSUMS --ignore-missing
+          tar -xzf kubeconform-linux-amd64.tar.gz
+          install kubeconform "$HOME/.local/bin/kubeconform"
+
+      - name: Tool versions
+        run: |
+          helm version --short
+          kubeconform -v
+          yq --version
+
+      - name: Render and validate all apps
+        run: ./scripts/render-apps.sh
