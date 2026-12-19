@@ -33,3 +33,15 @@ Each subfolder contains an ArgoCD `Application` resource and any Helm values.
 3. Add `values.yaml` if it's a Helm-based app
 4. Commit and push
 5. ArgoCD picks it up within 3 minutes (default sync interval)
+
+
+## PR checks
+
+Every pull request renders all ArgoCD Applications exactly as ArgoCD would
+(`helm template` with the same chart, version and values: `$values/` value
+files, inline values and OCI charts) and validates the output plus the plain
+manifests with `kubeconform -strict` against Kubernetes 1.35 schemas and the
+CRD catalog (166 resources). Unknown kinds or API versions fail the check;
+branch protection blocks the merge. Run the same check locally:
+
+    ./scripts/render-apps.sh
