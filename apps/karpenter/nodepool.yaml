@@ -1,5 +1,5 @@
 apiVersion: karpenter.sh/v1
-kind: NodePool
+kind: NodePoool
 metadata:
   name: default
 spec:
